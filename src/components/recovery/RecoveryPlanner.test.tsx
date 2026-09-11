@@ -30,6 +30,31 @@ function upcomingSessions(count: number): ClassSession[] {
   }));
 }
 
+/** Past records paired with matching ClassSession objects, so streak/risk-band calculations
+ * (which need to resolve each record's session date) have something to resolve against. */
+function pastRecordsWithSessions(
+  statuses: AttendanceRecord["status"][],
+): { records: AttendanceRecord[]; sessions: ClassSession[] } {
+  const sessions: ClassSession[] = statuses.map((_, i) => ({
+    id: `past-${i}`,
+    subjectId,
+    date: `2026-01-${String(i + 1).padStart(2, "0")}`,
+    slot: "09:00",
+    status: "past",
+  }));
+  const records: AttendanceRecord[] = statuses.map((status, i) => ({
+    id: `r-past-${i}`,
+    studentId,
+    sessionId: `past-${i}`,
+    subjectId,
+    status,
+    recordedAt: `${sessions[i].date}T09:00:00Z`,
+    recordedBy: "faculty-1",
+    source: "faculty-entry",
+  }));
+  return { records, sessions };
+}
+
 describe("RecoveryPlanner", () => {
   it("shows the already-met message when even missing every upcoming session keeps the target cleared", () => {
     // 9/10 = 90% now; missing both upcoming sessions still lands at 9/12 = 75%.
@@ -40,7 +65,7 @@ describe("RecoveryPlanner", () => {
     render(
       <RecoveryPlanner
         pastRecords={pastRecords}
-        upcomingSessions={upcomingSessions(2)}
+        sessions={upcomingSessions(2)}
         defaultTargetPercent={75}
       />,
     );
@@ -52,7 +77,7 @@ describe("RecoveryPlanner", () => {
     render(
       <RecoveryPlanner
         pastRecords={pastRecords}
-        upcomingSessions={upcomingSessions(4)}
+        sessions={upcomingSessions(4)}
         defaultTargetPercent={75}
       />,
     );
@@ -66,7 +91,7 @@ describe("RecoveryPlanner", () => {
     render(
       <RecoveryPlanner
         pastRecords={pastRecords}
-        upcomingSessions={upcomingSessions(2)}
+        sessions={upcomingSessions(2)}
         defaultTargetPercent={75}
       />,
     );
@@ -84,8 +109,74 @@ describe("RecoveryPlanner", () => {
   it("shows a distinct message when there are no upcoming sessions", () => {
     const pastRecords = [record("p1", "absent")];
     render(
-      <RecoveryPlanner pastRecords={pastRecords} upcomingSessions={[]} defaultTargetPercent={75} />,
+      <RecoveryPlanner pastRecords={pastRecords} sessions={[]} defaultTargetPercent={75} />,
     );
     expect(screen.getByTestId("recovery-message")).toHaveTextContent(/nothing left to recover/i);
+  });
+
+  it("shows the current risk band alongside the percentage", () => {
+    const { records, sessions } = pastRecordsWithSessions(Array(10).fill("present"));
+    render(
+      <RecoveryPlanner
+        pastRecords={records}
+        sessions={[...sessions, ...upcomingSessions(2)]}
+        defaultTargetPercent={75}
+      />,
+    );
+    expect(screen.getByTestId("recovery-standing")).toHaveTextContent(/safe/i);
+  });
+
+  it("shows the current streak", () => {
+    // Most recent 3 sessions present -> a 3-session present streak.
+    const { records, sessions } = pastRecordsWithSessions([
+      "absent",
+      "absent",
+      "present",
+      "present",
+      "present",
+    ]);
+    render(
+      <RecoveryPlanner
+        pastRecords={records}
+        sessions={[...sessions, ...upcomingSessions(2)]}
+        defaultTargetPercent={75}
+      />,
+    );
+    expect(screen.getByTestId("recovery-standing")).toHaveTextContent(/3 present streak/i);
+  });
+
+  it("renders a progress bar reflecting the current percentage and target", () => {
+    const pastRecords = [record("p1", "present"), record("p2", "absent")];
+    render(
+      <RecoveryPlanner
+        pastRecords={pastRecords}
+        sessions={upcomingSessions(2)}
+        defaultTargetPercent={75}
+      />,
+    );
+    expect(screen.getByTestId("recovery-progress-bar")).toHaveTextContent(/target 75%/i);
+  });
+
+  it("shows a milestone table with the policy minimum flagged and common targets listed", () => {
+    const pastRecords = [record("p1", "present"), record("p2", "absent")];
+    render(
+      <RecoveryPlanner
+        pastRecords={pastRecords}
+        sessions={upcomingSessions(4)}
+        defaultTargetPercent={75}
+      />,
+    );
+    const milestones = screen.getByTestId("recovery-milestones");
+    expect(milestones).toHaveTextContent(/75%/);
+    expect(milestones).toHaveTextContent(/policy minimum/i);
+    expect(milestones).toHaveTextContent(/80%/);
+    expect(milestones).toHaveTextContent(/90%/);
+    expect(milestones).toHaveTextContent(/100%/);
+  });
+
+  it("hides the milestone table when there are no upcoming sessions", () => {
+    const pastRecords = [record("p1", "absent")];
+    render(<RecoveryPlanner pastRecords={pastRecords} sessions={[]} defaultTargetPercent={75} />);
+    expect(screen.queryByTestId("recovery-milestones")).not.toBeInTheDocument();
   });
 });

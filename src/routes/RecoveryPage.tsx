@@ -8,9 +8,7 @@ export default function RecoveryPage() {
   const pastRecords = attendanceRecords.filter(
     (r) => r.studentId === currentUser.id && r.subjectId === selectedSubjectId,
   );
-  const upcomingSessions = classSessions.filter(
-    (s) => s.subjectId === selectedSubjectId && s.status === "upcoming",
-  );
+  const subjectSessions = classSessions.filter((s) => s.subjectId === selectedSubjectId);
   const policy = policies.find((p) => p.subjectId === selectedSubjectId);
 
   return (
@@ -43,7 +41,7 @@ export default function RecoveryPage() {
       <RecoveryPlanner
         key={selectedSubjectId}
         pastRecords={pastRecords}
-        upcomingSessions={upcomingSessions}
+        sessions={subjectSessions}
         defaultTargetPercent={policy?.minPercent ?? 75}
       />
     </div>
