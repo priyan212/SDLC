@@ -170,3 +170,114 @@ export function calculateRiskScore(
   return { score, band };
 }
 
+const DAY_LABELS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+export interface DayOfWeekPatternEntry {
+  dayOfWeek: number; // 0 (Sunday) - 6 (Saturday), ISO-ish JS Date.getUTCDay()
+  dayLabel: string;
+  percent: number;
+  sessionCount: number;
+}
+
+/**
+ * Attendance percentage broken down by the day of week the session fell on.
+ * Only returns days the subject actually meets on — never fabricates a row
+ * for a day with zero sessions. Session dates are plain `YYYY-MM-DD`
+ * strings, parsed as UTC so the weekday can't drift with the viewer's
+ * timezone.
+ */
+export function calculateDayOfWeekPattern(
+  records: AttendanceRecord[],
+  sessions: ClassSession[],
+): DayOfWeekPatternEntry[] {
+  const sessionDay = new Map(
+    sessions.map((s) => [s.id, new Date(`${s.date}T00:00:00Z`).getUTCDay()]),
+  );
+
+  const byDay = new Map<number, AttendanceRecord[]>();
+  for (const record of records) {
+    const day = sessionDay.get(record.sessionId);
+    if (day === undefined) continue;
+    const list = byDay.get(day) ?? [];
+    list.push(record);
+    byDay.set(day, list);
+  }
+
+  return Array.from(byDay.entries())
+    .map(([dayOfWeek, dayRecords]) => ({
+      dayOfWeek,
+      dayLabel: DAY_LABELS[dayOfWeek],
+      percent: calculatePercentage(dayRecords),
+      sessionCount: dayRecords.length,
+    }))
+    .sort((a, b) => a.dayOfWeek - b.dayOfWeek);
+}
+
+/** Most recent sessions treated as "current behavior" for anomaly detection. */
+const ANOMALY_RECENT_WINDOW = 6;
+/** Earlier sessions needed to trust the baseline isn't just noise. */
+const ANOMALY_MIN_BASELINE_SESSIONS = 4;
+/** Minimum baseline-vs-recent drop, in percentage points, to flag at all. */
+const ANOMALY_DECLINE_THRESHOLD = 15;
+
+export interface AttendanceAnomaly {
+  recentPercent: number;
+  baselinePercent: number;
+  /** baselinePercent - recentPercent — always positive when a flag is returned. */
+  delta: number;
+  recentSessionCount: number;
+  baselineSessionCount: number;
+}
+
+/**
+ * Flags a genuine, neutral behavioral change: the student's most recent
+ * sessions run meaningfully below their own earlier baseline for this
+ * subject. Deliberately one-directional — an improvement is never flagged,
+ * this exists to surface "something changed," not to police attendance.
+ * Returns null when there's too little history to trust a comparison, or
+ * when there's no meaningful decline. Callers pass records/sessions already
+ * scoped to one student + one subject.
+ */
+export function detectAttendanceAnomaly(
+  records: AttendanceRecord[],
+  sessions: ClassSession[],
+): AttendanceAnomaly | null {
+  const sessionDate = new Map(sessions.map((s) => [s.id, s.date]));
+  const sorted = [...records]
+    .filter((r) => sessionDate.has(r.sessionId))
+    .sort((a, b) =>
+      (sessionDate.get(a.sessionId) ?? "").localeCompare(
+        sessionDate.get(b.sessionId) ?? "",
+      ),
+    );
+
+  if (sorted.length < ANOMALY_RECENT_WINDOW + ANOMALY_MIN_BASELINE_SESSIONS) {
+    return null;
+  }
+
+  const recent = sorted.slice(-ANOMALY_RECENT_WINDOW);
+  const baseline = sorted.slice(0, -ANOMALY_RECENT_WINDOW);
+
+  const recentPercent = calculatePercentage(recent);
+  const baselinePercent = calculatePercentage(baseline);
+  const delta = Math.round((baselinePercent - recentPercent) * 10) / 10;
+
+  if (delta < ANOMALY_DECLINE_THRESHOLD) return null;
+
+  return {
+    recentPercent,
+    baselinePercent,
+    delta,
+    recentSessionCount: recent.length,
+    baselineSessionCount: baseline.length,
+  };
+}
+

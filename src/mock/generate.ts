@@ -66,6 +66,24 @@ const TOTAL_WEEKS = 14;
 const ANCHOR_WEEK = 10; // sessions before this week are "past", after are "upcoming"
 const SLOT_TIMES = ["09:00", "11:00", "14:00", "16:00"];
 
+// Weeks from this point on use a student's post-decline rate, for the
+// designated "decliners" below. Kept well inside ANCHOR_WEEK so both a
+// meaningful "before" and "after" window land in past (observed) records —
+// this is what gives the iteration-4 anomaly detector real before/after
+// signal to find, distinct from the iteration-3 risk score's flat threshold.
+const DECLINE_PIVOT_WEEK = 6;
+
+/**
+ * A student attends every (student x past session) pair, so a real-world
+ * day-of-week effect (e.g. long-weekend Monday/Friday absences) has to be
+ * baked into the generator itself — deterministically, not randomly per
+ * viewer — for the iteration-4 day-of-week pattern view to have a genuine,
+ * discoverable signal instead of pure noise.
+ */
+export function dayOfWeekAttendanceMultiplier(dayOfWeek: number): number {
+  return dayOfWeek === 1 || dayOfWeek === 5 ? 0.92 : 1;
+}
+
 // Monday of week 1 of the semester.
 const SEMESTER_START = new Date("2026-01-05T00:00:00Z");
 
@@ -115,6 +133,7 @@ export function generateDataset(): GeneratedDataset {
 
   // ---- Class sessions: 2-3 sessions/week per subject across the semester ----
   const classSessions: ClassSession[] = [];
+  const sessionWeek = new Map<string, number>();
   subjects.forEach((subject, subjIndex) => {
     const sessionsPerWeek = subjIndex % 2 === 0 ? 3 : 2;
     const weekdayOffsets = [1, 3, 5, 0, 2].slice(0, sessionsPerWeek); // Tue/Thu/Sat or Mon/Wed
@@ -135,13 +154,15 @@ export function generateDataset(): GeneratedDataset {
                 ? "past"
                 : "upcoming";
 
+        const sessionId = `session-${subject.id}-${sessionCounter}`;
         classSessions.push({
-          id: `session-${subject.id}-${sessionCounter}`,
+          id: sessionId,
           subjectId: subject.id,
           date: dateForWeekDay(week, dayOffset),
           slot,
           status,
         });
+        sessionWeek.set(sessionId, week);
       }
     }
   });
@@ -158,6 +179,15 @@ export function generateDataset(): GeneratedDataset {
     studentRate.set(student.id, rate);
   });
 
+  // A handful of students (spread across the performance bands, so a
+  // decline isn't just re-deriving the risk score's static threshold) whose
+  // rate drops meaningfully partway through the semester — a real
+  // before/after behavioral change for iteration-4's anomaly detector to
+  // find, on top of the flat per-student baseline above.
+  const decliningStudentIds = new Set(
+    students.filter((_, i) => i % 12 === 5).map((s) => s.id),
+  );
+
   // ---- Attendance records: every (student x past/non-cancelled session) pair ----
   const attendanceRecords: AttendanceRecord[] = [];
   const pastSessionsBySubject = new Map<string, ClassSession[]>();
@@ -172,8 +202,16 @@ export function generateDataset(): GeneratedDataset {
   for (const subject of subjects) {
     const sessions = pastSessionsBySubject.get(subject.id) ?? [];
     for (const student of students) {
-      const rate = studentRate.get(student.id)!;
+      const baseRate = studentRate.get(student.id)!;
+      const isDecliner = decliningStudentIds.has(student.id);
       for (const session of sessions) {
+        const week = sessionWeek.get(session.id) ?? 1;
+        const preDeclineRate = isDecliner && week >= DECLINE_PIVOT_WEEK
+          ? Math.max(0.15, baseRate - 0.35)
+          : baseRate;
+        const dayOfWeek = new Date(`${session.date}T00:00:00Z`).getUTCDay();
+        const rate = preDeclineRate * dayOfWeekAttendanceMultiplier(dayOfWeek);
+
         recordCounter++;
         const attended = rng() < rate;
         const status: AttendanceStatus = attended

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  calculateDayOfWeekPattern,
   calculatePercentage,
   calculateRiskScore,
   calculateStreak,
+  detectAttendanceAnomaly,
   projectPercentage,
   sessionsNeededForTarget,
 } from "./attendance-calculations";
@@ -247,6 +249,103 @@ describe("sessionsNeededForTarget", () => {
     const plan = sessionsNeededForTarget(past, future, 150);
     expect(plan.sessionsNeeded).toBe(1);
     expect(plan.achievable).toBe(false);
+  });
+});
+
+describe("calculateDayOfWeekPattern", () => {
+  it("returns no entries for empty input", () => {
+    expect(calculateDayOfWeekPattern([], [])).toEqual([]);
+  });
+
+  it("computes the percentage for a single day the subject meets on", () => {
+    // 2026-01-05 and 2026-01-12 are both Mondays.
+    const sessions = [session("mon1", "2026-01-05"), session("mon2", "2026-01-12")];
+    const records = [
+      record({ sessionId: "mon1", status: "present" }),
+      record({ sessionId: "mon2", status: "absent" }),
+    ];
+    expect(calculateDayOfWeekPattern(records, sessions)).toEqual([
+      { dayOfWeek: 1, dayLabel: "Monday", percent: 50, sessionCount: 2 },
+    ]);
+  });
+
+  it("splits and sorts multiple days by day-of-week order, regardless of input order", () => {
+    const sessions = [
+      session("fri1", "2026-01-09"), // Friday
+      session("mon1", "2026-01-05"), // Monday
+      session("wed1", "2026-01-07"), // Wednesday
+    ];
+    const records = [
+      record({ sessionId: "fri1", status: "present" }),
+      record({ sessionId: "mon1", status: "absent" }),
+      record({ sessionId: "wed1", status: "present" }),
+    ];
+    const pattern = calculateDayOfWeekPattern(records, sessions);
+    expect(pattern.map((p) => p.dayOfWeek)).toEqual([1, 3, 5]);
+  });
+
+  it("skips records whose session is missing, without fabricating a day entry", () => {
+    const sessions = [session("mon1", "2026-01-05")];
+    const records = [
+      record({ sessionId: "mon1", status: "present" }),
+      record({ sessionId: "does-not-exist", status: "absent" }),
+    ];
+    const pattern = calculateDayOfWeekPattern(records, sessions);
+    expect(pattern).toHaveLength(1);
+    expect(pattern[0].sessionCount).toBe(1);
+  });
+});
+
+describe("detectAttendanceAnomaly", () => {
+  function buildSeries(
+    statuses: AttendanceRecord["status"][],
+  ): { sessions: ClassSession[]; records: AttendanceRecord[] } {
+    const sessions = statuses.map((_, i) =>
+      session(`d${i}`, `2026-02-${String(i + 1).padStart(2, "0")}`),
+    );
+    const records = statuses.map((status, i) => record({ sessionId: `d${i}`, status }));
+    return { sessions, records };
+  }
+
+  it("returns null when there isn't enough history to trust a comparison", () => {
+    // 9 sessions total < the 6 (recent) + 4 (baseline) minimum of 10.
+    const { sessions, records } = buildSeries(Array(9).fill("present"));
+    expect(detectAttendanceAnomaly(records, sessions)).toBeNull();
+  });
+
+  it("returns null when attendance is stable — no meaningful decline", () => {
+    const statuses: AttendanceRecord["status"][] = [
+      "present", "absent", "present", "absent", "present", "absent", "present", "absent", // baseline: 50%
+      "present", "present", "present", "present", "absent", "absent", // recent 6: 66.7%
+    ];
+    const { sessions, records } = buildSeries(statuses);
+    // Recent (66.7%) is actually a touch *better* than baseline (50%) here —
+    // nowhere near a decline, let alone one past the 15pt threshold.
+    expect(detectAttendanceAnomaly(records, sessions)).toBeNull();
+  });
+
+  it("flags a genuine decline and reports the real baseline/recent percentages", () => {
+    const statuses: AttendanceRecord["status"][] = [
+      ...Array(10).fill("present"), // baseline: 100%
+      ...Array(6).fill("absent"), // recent: 0%
+    ];
+    const { sessions, records } = buildSeries(statuses);
+    const anomaly = detectAttendanceAnomaly(records, sessions);
+    expect(anomaly).not.toBeNull();
+    expect(anomaly?.baselinePercent).toBe(100);
+    expect(anomaly?.recentPercent).toBe(0);
+    expect(anomaly?.delta).toBe(100);
+    expect(anomaly?.recentSessionCount).toBe(6);
+    expect(anomaly?.baselineSessionCount).toBe(10);
+  });
+
+  it("never flags an improvement, even a large one", () => {
+    const statuses: AttendanceRecord["status"][] = [
+      ...Array(10).fill("absent"), // baseline: 0%
+      ...Array(6).fill("present"), // recent: 100% — a big improvement, not a decline
+    ];
+    const { sessions, records } = buildSeries(statuses);
+    expect(detectAttendanceAnomaly(records, sessions)).toBeNull();
   });
 });
 

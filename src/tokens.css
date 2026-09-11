@@ -55,6 +55,7 @@
   /* Radii — soft pill discipline (modern-minimal / Coral) */
   --radius-sm: 6px;
   --radius-md: 10px;
+  --radius-panel: 20px;
   --radius-pill: 999px;
 
   /* Motion */

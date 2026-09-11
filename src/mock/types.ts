@@ -58,7 +58,8 @@ export interface RiskScore {
 
 export interface NotificationItem {
   id: string;
-  studentId: string;
+  /** Absent for a "system" notification not tied to any one student (e.g. a cancelled session). */
+  studentId?: string;
   subjectId?: string;
   kind: "threshold" | "forecast" | "system";
   message: string;

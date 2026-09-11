@@ -4,6 +4,7 @@ import LedgerPage from "./routes/LedgerPage";
 import WhatIfPage from "./routes/WhatIfPage";
 import RecoveryPage from "./routes/RecoveryPage";
 import DashboardPage from "./routes/DashboardPage";
+import InsightsPage from "./routes/InsightsPage";
 
 export default function App() {
   return (
@@ -14,6 +15,7 @@ export default function App() {
         <Route path="what-if" element={<WhatIfPage />} />
         <Route path="recovery" element={<RecoveryPage />} />
         <Route path="dashboard" element={<DashboardPage />} />
+        <Route path="insights" element={<InsightsPage />} />
       </Route>
     </Routes>
   );

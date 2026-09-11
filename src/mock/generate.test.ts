@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateDataset } from "./generate";
+import { dayOfWeekAttendanceMultiplier, generateDataset } from "./generate";
 import { calculatePercentage } from "../lib/attendance-calculations";
 
 describe("generateDataset", () => {
@@ -63,5 +63,52 @@ describe("generateDataset", () => {
 
   it("picks a currentUser that exists in the student list", () => {
     expect(data.students.some((s) => s.id === data.currentUserId)).toBe(true);
+  });
+
+  it("gives a designated subset of students a genuine mid-semester decline for anomaly detection to find", () => {
+    const decliners = data.students.filter((_, i) => i % 12 === 5);
+    expect(decliners.length).toBeGreaterThan(0);
+
+    const sessionDate = new Map(data.classSessions.map((s) => [s.id, s.date]));
+    for (const student of decliners) {
+      const records = data.attendanceRecords.filter((r) => r.studentId === student.id);
+      const sorted = [...records].sort((a, b) =>
+        (sessionDate.get(a.sessionId) ?? "").localeCompare(sessionDate.get(b.sessionId) ?? ""),
+      );
+      const midpoint = Math.floor(sorted.length / 2);
+      const earlyPercent = calculatePercentage(sorted.slice(0, midpoint));
+      const latePercent = calculatePercentage(sorted.slice(midpoint));
+      // A clearly detectable step down, not sampling noise around a flat rate.
+      expect(latePercent).toBeLessThan(earlyPercent - 10);
+    }
+  });
+
+  it("keeps non-designated students free of any artificial mid-semester step change", () => {
+    const stable = data.students.filter((_, i) => i % 12 !== 5).slice(0, 10);
+    const sessionDate = new Map(data.classSessions.map((s) => [s.id, s.date]));
+    for (const student of stable) {
+      const records = data.attendanceRecords.filter((r) => r.studentId === student.id);
+      const sorted = [...records].sort((a, b) =>
+        (sessionDate.get(a.sessionId) ?? "").localeCompare(sessionDate.get(b.sessionId) ?? ""),
+      );
+      const midpoint = Math.floor(sorted.length / 2);
+      const earlyPercent = calculatePercentage(sorted.slice(0, midpoint));
+      const latePercent = calculatePercentage(sorted.slice(midpoint));
+      // Natural sampling variance only — nowhere near the designated decliners' >10pt drop.
+      expect(Math.abs(latePercent - earlyPercent)).toBeLessThan(20);
+    }
+  });
+});
+
+describe("dayOfWeekAttendanceMultiplier", () => {
+  it("applies a reduced multiplier on Monday and Friday", () => {
+    expect(dayOfWeekAttendanceMultiplier(1)).toBe(0.92);
+    expect(dayOfWeekAttendanceMultiplier(5)).toBe(0.92);
+  });
+
+  it("applies no reduction on any other day", () => {
+    for (const day of [0, 2, 3, 4, 6]) {
+      expect(dayOfWeekAttendanceMultiplier(day)).toBe(1);
+    }
   });
 });
