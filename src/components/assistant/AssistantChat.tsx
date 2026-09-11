@@ -1,15 +1,27 @@
 import { useState, type FormEvent } from "react";
 import RiskBandPill from "../shared/RiskBandPill";
 import {
-  answerQuery,
+  answerConversationally,
   type AssistantAnswer,
   type AssistantContext,
+  type AssistantMemory,
   type RecoveryRow,
+  type SessionsRemainingRow,
   type SkipImpactRow,
   type StatusRow,
+  type StreakRow,
 } from "../../lib/assistant";
+import type { DayOfWeekPatternEntry } from "../../lib/attendance-calculations";
 
-const SUGGESTIONS = ["Skip 2 classes — still safe?", "What’s my attendance?", "Reach 80% attendance?"];
+const SUGGESTIONS = [
+  "Skip 2 classes — still safe?",
+  "What’s my attendance?",
+  "Reach 80% attendance?",
+  "Most at-risk subject?",
+  "My current streak?",
+  "Worst day of the week?",
+  "Classes left this term?",
+];
 
 interface ConversationEntry {
   id: string;
@@ -190,10 +202,146 @@ function RecoveryTable({ rows }: { rows: RecoveryRow[] }) {
   );
 }
 
+function StreakTable({ rows }: { rows: StreakRow[] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="hidden w-full text-left text-[length:var(--text-sm)] sm:table">
+        <thead>
+          <tr className="border-b border-[var(--color-rule)] text-[var(--color-neutral)]">
+            <th className="py-[var(--space-xs)] pr-[var(--space-md)] font-medium">Subject</th>
+            <th className="py-[var(--space-xs)] font-medium">Current streak</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.subjectId} className="border-b border-[var(--color-rule-2)]">
+              <td className="py-[var(--space-xs)] pr-[var(--space-md)]">{row.subjectCode}</td>
+              <td className="py-[var(--space-xs)] font-[var(--font-outlier)] text-[var(--color-ink-2)]">
+                {row.streakLength} {row.streakStatus}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <ul className="flex flex-col gap-[var(--space-2xs)] sm:hidden">
+        {rows.map((row) => (
+          <li
+            key={row.subjectId}
+            className="rounded-[var(--radius-md)] border border-[var(--color-rule)] p-[var(--space-sm)] text-[length:var(--text-sm)]"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-medium">{row.subjectCode}</span>
+              <span className="font-[var(--font-outlier)] text-[var(--color-ink-2)]">
+                {row.streakLength} {row.streakStatus}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function SessionsRemainingTable({ rows }: { rows: SessionsRemainingRow[] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="hidden w-full text-left text-[length:var(--text-sm)] sm:table">
+        <thead>
+          <tr className="border-b border-[var(--color-rule)] text-[var(--color-neutral)]">
+            <th className="py-[var(--space-xs)] pr-[var(--space-md)] font-medium">Subject</th>
+            <th className="py-[var(--space-xs)] font-medium">Sessions left</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.subjectId} className="border-b border-[var(--color-rule-2)]">
+              <td className="py-[var(--space-xs)] pr-[var(--space-md)]">{row.subjectCode}</td>
+              <td className="py-[var(--space-xs)] font-[var(--font-outlier)] text-[var(--color-ink-2)]">
+                {row.upcomingAvailable}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <ul className="flex flex-col gap-[var(--space-2xs)] sm:hidden">
+        {rows.map((row) => (
+          <li
+            key={row.subjectId}
+            className="rounded-[var(--radius-md)] border border-[var(--color-rule)] p-[var(--space-sm)] text-[length:var(--text-sm)]"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-medium">{row.subjectCode}</span>
+              <span className="font-[var(--font-outlier)] text-[var(--color-ink-2)]">
+                {row.upcomingAvailable} left
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function DayPatternTable({ rows }: { rows: DayOfWeekPatternEntry[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <div className="overflow-x-auto">
+      <table className="hidden w-full text-left text-[length:var(--text-sm)] sm:table">
+        <thead>
+          <tr className="border-b border-[var(--color-rule)] text-[var(--color-neutral)]">
+            <th className="py-[var(--space-xs)] pr-[var(--space-md)] font-medium">Day</th>
+            <th className="py-[var(--space-xs)] pr-[var(--space-md)] font-medium">Attendance</th>
+            <th className="py-[var(--space-xs)] font-medium">Sessions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.dayOfWeek} className="border-b border-[var(--color-rule-2)]">
+              <td className="py-[var(--space-xs)] pr-[var(--space-md)]">{row.dayLabel}</td>
+              <td className="py-[var(--space-xs)] pr-[var(--space-md)] font-[var(--font-outlier)] text-[var(--color-ink-2)]">
+                {row.percent}%
+              </td>
+              <td className="py-[var(--space-xs)] font-[var(--font-outlier)] text-[var(--color-neutral)]">
+                {row.sessionCount}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <ul className="flex flex-col gap-[var(--space-2xs)] sm:hidden">
+        {rows.map((row) => (
+          <li
+            key={row.dayOfWeek}
+            className="rounded-[var(--radius-md)] border border-[var(--color-rule)] p-[var(--space-sm)] text-[length:var(--text-sm)]"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-medium">{row.dayLabel}</span>
+              <span className="font-[var(--font-outlier)] text-[var(--color-ink-2)]">
+                {row.percent}%
+              </span>
+            </div>
+            <div className="mt-[var(--space-3xs)] text-[var(--color-neutral)]">
+              {row.sessionCount} session{row.sessionCount === 1 ? "" : "s"}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function AnswerBody({ answer }: { answer: AssistantAnswer }) {
   return (
     <div className="flex flex-col gap-[var(--space-sm)]">
       <p className="text-[length:var(--text-sm)] text-[var(--color-ink)]">{answer.summary}</p>
+      {answer.contextNote && (
+        <p className="text-[length:var(--text-xs)] text-[var(--color-accent)]">
+          {answer.contextNote}
+        </p>
+      )}
       {answer.assumptionNote && (
         <p className="text-[length:var(--text-xs)] text-[var(--color-neutral)]">
           {answer.assumptionNote}
@@ -201,6 +349,11 @@ function AnswerBody({ answer }: { answer: AssistantAnswer }) {
       )}
       {answer.skipRows && <SkipImpactTable rows={answer.skipRows} />}
       {answer.recoveryRows && <RecoveryTable rows={answer.recoveryRows} />}
+      {answer.streakRows && <StreakTable rows={answer.streakRows} />}
+      {answer.dayPatternRows && <DayPatternTable rows={answer.dayPatternRows} />}
+      {answer.sessionsRemainingRows && (
+        <SessionsRemainingTable rows={answer.sessionsRemainingRows} />
+      )}
       {answer.statusRows && <StatusTable rows={answer.statusRows} />}
     </div>
   );
@@ -209,11 +362,13 @@ function AnswerBody({ answer }: { answer: AssistantAnswer }) {
 export default function AssistantChat({ context }: { context: AssistantContext }) {
   const [inputValue, setInputValue] = useState("");
   const [entries, setEntries] = useState<ConversationEntry[]>([]);
+  const [memory, setMemory] = useState<AssistantMemory | null>(null);
 
   function ask(query: string) {
     const trimmed = query.trim();
     if (!trimmed) return;
-    const answer = answerQuery(trimmed, context);
+    const { answer, memory: nextMemory } = answerConversationally(trimmed, context, memory);
+    setMemory(nextMemory);
     setEntries((prev) => [
       ...prev,
       { id: `entry-${prev.length}-${Date.now()}`, query: trimmed, answer },
@@ -232,7 +387,8 @@ export default function AssistantChat({ context }: { context: AssistantContext }
         <div className="rounded-[var(--radius-md)] border border-[var(--color-rule)] bg-[var(--color-surface)] p-[var(--space-md)]">
           <p className="text-[length:var(--text-sm)] text-[var(--color-neutral)]">
             Ask about your attendance — answers are computed from your real record, never guessed.
-            Try one of these:
+            Follow-ups work too (try a subject on its own, like “what about MA101?” after an
+            answer). Try one of these:
           </p>
           <ul className="mt-[var(--space-sm)] flex flex-wrap gap-[var(--space-2xs)]">
             {SUGGESTIONS.map((suggestion) => (
@@ -251,7 +407,11 @@ export default function AssistantChat({ context }: { context: AssistantContext }
       ) : (
         <ul className="flex flex-col gap-[var(--space-md)]" data-testid="assistant-conversation">
           {entries.map((entry) => (
-            <li key={entry.id} className="flex flex-col gap-[var(--space-xs)]">
+            <li
+              key={entry.id}
+              data-testid="conversation-entry"
+              className="flex flex-col gap-[var(--space-xs)]"
+            >
               <p className="self-end rounded-[var(--radius-md)] bg-[var(--color-accent-soft)] px-[var(--space-sm)] py-[var(--space-2xs)] text-[length:var(--text-sm)] font-medium text-[var(--color-accent)]">
                 {entry.query}
               </p>
