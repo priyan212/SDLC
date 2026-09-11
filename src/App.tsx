@@ -5,6 +5,7 @@ import WhatIfPage from "./routes/WhatIfPage";
 import RecoveryPage from "./routes/RecoveryPage";
 import DashboardPage from "./routes/DashboardPage";
 import InsightsPage from "./routes/InsightsPage";
+import AssistantPage from "./routes/AssistantPage";
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
         <Route path="recovery" element={<RecoveryPage />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="insights" element={<InsightsPage />} />
+        <Route path="assistant" element={<AssistantPage />} />
       </Route>
     </Routes>
   );

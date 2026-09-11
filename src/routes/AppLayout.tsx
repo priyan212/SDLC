@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { to: "/recovery", label: "Recovery" },
   { to: "/dashboard", label: "Dashboard" },
   { to: "/insights", label: "Insights" },
+  { to: "/assistant", label: "Assistant" },
 ];
 
 const NAV_LINK_CLASS = ({ isActive }: { isActive: boolean }) =>

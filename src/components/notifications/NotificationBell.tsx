@@ -3,6 +3,7 @@
  * contrast: pass (46-50)
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { NotificationItem } from "../../mock/types";
 
 const MAX_VISIBLE = 8;
@@ -66,6 +67,7 @@ export default function NotificationBell({
   const [justMarkedAllRead, setJustMarkedAllRead] = useState(false);
   const [panelPos, setPanelPos] = useState<{ top: number; right: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const successTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -103,7 +105,13 @@ export default function NotificationBell({
   useEffect(() => {
     if (!open) return;
     function handlePointerDown(event: MouseEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      // The panel renders through a portal (so it can escape the header's
+      // backdrop-blur, which would otherwise re-anchor its fixed position) —
+      // it's a React descendant but not a DOM descendant of containerRef.
+      if (containerRef.current?.contains(target)) return;
+      if (panelRef.current?.contains(target)) return;
+      setOpen(false);
     }
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -160,106 +168,110 @@ export default function NotificationBell({
         )}
       </button>
 
-      {open && panelPos && (
-        <div
-          id="notification-panel"
-          role="region"
-          aria-label="Notifications"
-          style={{ top: panelPos.top, right: panelPos.right }}
-          className="fixed z-[var(--z-dropdown)] flex max-h-[70vh] w-[min(22rem,calc(100vw_-_(var(--page-gutter)*2)))] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-[var(--color-rule)] bg-[var(--color-surface)] shadow-[var(--shadow-nav)]"
-        >
-          <div className="flex items-center justify-between gap-[var(--space-xs)] border-b border-[var(--color-rule)] px-[var(--space-sm)] py-[var(--space-xs)]">
-            <span className="text-[length:var(--text-sm)] font-bold text-[var(--color-ink)]">
-              Notifications
-            </span>
-            {status === "default" &&
-              (justMarkedAllRead ? (
-                <span className="text-[length:var(--text-xs)] font-medium text-[var(--color-success)]">
-                  All caught up
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={markAllRead}
-                  disabled={notifications.length === 0 || unreadCount === 0}
-                  className="rounded-[var(--radius-sm)] px-[var(--space-2xs)] py-[var(--space-3xs)] text-[length:var(--text-xs)] font-medium text-[var(--color-accent)] transition-colors duration-[var(--dur-short)] ease-[var(--ease-out)] hover:bg-[var(--color-accent-soft)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:text-[var(--color-neutral)] disabled:opacity-60"
-                >
-                  Mark all as read
-                </button>
-              ))}
-          </div>
+      {open &&
+        panelPos &&
+        createPortal(
+          <div
+            ref={panelRef}
+            id="notification-panel"
+            role="region"
+            aria-label="Notifications"
+            style={{ top: panelPos.top, right: panelPos.right }}
+            className="fixed z-[var(--z-dropdown)] flex max-h-[70vh] w-[min(22rem,calc(100vw_-_(var(--page-gutter)*2)))] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-[var(--color-rule)] bg-[var(--color-surface)] shadow-[var(--shadow-nav)]"
+          >
+            <div className="flex items-center justify-between gap-[var(--space-xs)] border-b border-[var(--color-rule)] px-[var(--space-sm)] py-[var(--space-xs)]">
+              <span className="text-[length:var(--text-sm)] font-bold text-[var(--color-ink)]">
+                Notifications
+              </span>
+              {status === "default" &&
+                (justMarkedAllRead ? (
+                  <span className="text-[length:var(--text-xs)] font-medium text-[var(--color-success)]">
+                    All caught up
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={markAllRead}
+                    disabled={notifications.length === 0 || unreadCount === 0}
+                    className="rounded-[var(--radius-sm)] px-[var(--space-2xs)] py-[var(--space-3xs)] text-[length:var(--text-xs)] font-medium text-[var(--color-accent)] transition-colors duration-[var(--dur-short)] ease-[var(--ease-out)] hover:bg-[var(--color-accent-soft)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:text-[var(--color-neutral)] disabled:opacity-60"
+                  >
+                    Mark all as read
+                  </button>
+                ))}
+            </div>
 
-          <div className="flex-1 overflow-y-auto">
-            {status === "loading" && (
-              <div role="status" className="flex flex-col gap-[var(--space-xs)] p-[var(--space-sm)]">
-                <span className="sr-only">Loading notifications…</span>
-                <ul aria-hidden="true" className="flex flex-col gap-[var(--space-xs)]">
-                  {[0, 1, 2].map((i) => (
-                    <li
-                      key={i}
-                      className="h-10 animate-pulse rounded-[var(--radius-md)] bg-[var(--color-paper-2)]"
-                    />
-                  ))}
-                </ul>
-              </div>
-            )}
+            <div className="flex-1 overflow-y-auto">
+              {status === "loading" && (
+                <div role="status" className="flex flex-col gap-[var(--space-xs)] p-[var(--space-sm)]">
+                  <span className="sr-only">Loading notifications…</span>
+                  <ul aria-hidden="true" className="flex flex-col gap-[var(--space-xs)]">
+                    {[0, 1, 2].map((i) => (
+                      <li
+                        key={i}
+                        className="h-10 animate-pulse rounded-[var(--radius-md)] bg-[var(--color-paper-2)]"
+                      />
+                    ))}
+                  </ul>
+                </div>
+              )}
 
-            {status === "error" && (
-              <p className="px-[var(--space-sm)] py-[var(--space-md)] text-[length:var(--text-sm)] text-[var(--color-danger)]">
-                Couldn&rsquo;t load notifications.
-              </p>
-            )}
+              {status === "error" && (
+                <p className="px-[var(--space-sm)] py-[var(--space-md)] text-[length:var(--text-sm)] text-[var(--color-danger)]">
+                  Couldn&rsquo;t load notifications.
+                </p>
+              )}
 
-            {status === "default" && visible.length === 0 && (
-              <p className="px-[var(--space-sm)] py-[var(--space-md)] text-[length:var(--text-sm)] text-[var(--color-neutral)]">
-                No notifications yet.
-              </p>
-            )}
+              {status === "default" && visible.length === 0 && (
+                <p className="px-[var(--space-sm)] py-[var(--space-md)] text-[length:var(--text-sm)] text-[var(--color-neutral)]">
+                  No notifications yet.
+                </p>
+              )}
 
-            {status === "default" && visible.length > 0 && (
-              <ul>
-                {visible.map((n) => {
-                  const unread = !readIds.has(n.id);
-                  return (
-                    <li key={n.id}>
-                      <button
-                        type="button"
-                        onClick={() => setReadIds((prev) => new Set(prev).add(n.id))}
-                        className="flex w-full items-center gap-[var(--space-xs)] border-b border-[var(--color-rule)] px-[var(--space-sm)] py-[var(--space-xs)] text-left transition-colors duration-[var(--dur-short)] ease-[var(--ease-out)] last:border-b-0 hover:bg-[var(--color-paper-2)]"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`h-1.5 w-1.5 shrink-0 rounded-[var(--radius-pill)] ${
-                            unread ? KIND_DOT_CLASS[n.kind] : "bg-[var(--color-rule-2)]"
-                          }`}
-                        />
-                        <span className="flex flex-1 flex-col gap-[var(--space-3xs)]">
+              {status === "default" && visible.length > 0 && (
+                <ul>
+                  {visible.map((n) => {
+                    const unread = !readIds.has(n.id);
+                    return (
+                      <li key={n.id}>
+                        <button
+                          type="button"
+                          onClick={() => setReadIds((prev) => new Set(prev).add(n.id))}
+                          className="flex w-full items-center gap-[var(--space-xs)] border-b border-[var(--color-rule)] px-[var(--space-sm)] py-[var(--space-xs)] text-left transition-colors duration-[var(--dur-short)] ease-[var(--ease-out)] last:border-b-0 hover:bg-[var(--color-paper-2)]"
+                        >
                           <span
-                            className={`text-[length:var(--text-sm)] ${unread ? "font-medium text-[var(--color-ink)]" : "text-[var(--color-neutral)]"}`}
-                          >
-                            {n.message}
+                            aria-hidden="true"
+                            className={`h-1.5 w-1.5 shrink-0 rounded-[var(--radius-pill)] ${
+                              unread ? KIND_DOT_CLASS[n.kind] : "bg-[var(--color-rule-2)]"
+                            }`}
+                          />
+                          <span className="flex flex-1 flex-col gap-[var(--space-3xs)]">
+                            <span
+                              className={`text-[length:var(--text-sm)] ${unread ? "font-medium text-[var(--color-ink)]" : "text-[var(--color-neutral)]"}`}
+                            >
+                              {n.message}
+                            </span>
+                            <span className="flex items-center gap-[var(--space-2xs)] text-[length:var(--text-xs)] text-[var(--color-muted)]">
+                              <span>{KIND_LABEL[n.kind]}</span>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-[var(--font-outlier)]">{formatDate(n.createdAt)}</span>
+                            </span>
                           </span>
-                          <span className="flex items-center gap-[var(--space-2xs)] text-[length:var(--text-xs)] text-[var(--color-muted)]">
-                            <span>{KIND_LABEL[n.kind]}</span>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-[var(--font-outlier)]">{formatDate(n.createdAt)}</span>
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
 
-            {status === "default" && hiddenCount > 0 && (
-              <p className="border-t border-[var(--color-rule)] px-[var(--space-sm)] py-[var(--space-2xs)] text-[length:var(--text-xs)] text-[var(--color-neutral)]">
-                +{hiddenCount} more
-              </p>
-            )}
-          </div>
-        </div>
-      )}
+              {status === "default" && hiddenCount > 0 && (
+                <p className="border-t border-[var(--color-rule)] px-[var(--space-sm)] py-[var(--space-2xs)] text-[length:var(--text-xs)] text-[var(--color-neutral)]">
+                  +{hiddenCount} more
+                </p>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
