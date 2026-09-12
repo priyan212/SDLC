@@ -1,21 +1,35 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import AppLayout from "./AppLayout";
+import { AuthProvider } from "../lib/auth-context";
+import { staff } from "../mock";
+
+// AppLayout's nav is role-filtered, so log in as a faculty/admin account
+// (staff) up front — that's the role that sees both Ledger's sibling routes
+// and the Dashboard link this suite exercises.
+const demoStaffUser = staff[0];
 
 function renderLayout() {
+  localStorage.setItem("attendance-intel:session-user-id", demoStaffUser.id);
   return render(
     <MemoryRouter initialEntries={["/ledger"]}>
-      <Routes>
-        <Route element={<AppLayout />}>
-          <Route path="ledger" element={<p>Ledger content</p>} />
-          <Route path="dashboard" element={<p>Dashboard content</p>} />
-        </Route>
-      </Routes>
+      <AuthProvider>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route path="ledger" element={<p>Ledger content</p>} />
+            <Route path="dashboard" element={<p>Dashboard content</p>} />
+          </Route>
+        </Routes>
+      </AuthProvider>
     </MemoryRouter>,
   );
 }
+
+beforeEach(() => {
+  localStorage.clear();
+});
 
 describe("AppLayout mobile nav disclosure", () => {
   it("starts with the mobile menu closed", () => {

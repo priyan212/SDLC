@@ -1,13 +1,20 @@
 import { useMemo, useState } from "react";
 import DayOfWeekPatternChart from "../components/insights/DayOfWeekPatternChart";
 import FlaggedForReview, { type FlaggedRow } from "../components/insights/FlaggedForReview";
+import { useAuth } from "../lib/auth-context";
 import {
   calculateDayOfWeekPattern,
   detectAttendanceAnomaly,
 } from "../lib/attendance-calculations";
-import { attendanceRecords, classSessions, students, subjects } from "../mock";
+import { attendanceRecords, classSessions, students, subjects as allSubjects } from "../mock";
 
 export default function InsightsPage() {
+  const { user } = useAuth();
+  // Faculty only see the subjects they teach; admins see the full catalog.
+  const subjects = useMemo(
+    () => (user?.role === "faculty" ? allSubjects.filter((s) => s.facultyId === user.id) : allSubjects),
+    [user],
+  );
   const [selectedSubjectId, setSelectedSubjectId] = useState(subjects[0].id);
 
   const subjectSessions = useMemo(

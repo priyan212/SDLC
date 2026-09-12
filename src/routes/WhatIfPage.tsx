@@ -1,9 +1,13 @@
 import { useState } from "react";
 import WhatIfSimulator from "../components/what-if/WhatIfSimulator";
-import { attendanceRecords, classSessions, currentUser, policies, subjects } from "../mock";
+import { useAuth } from "../lib/auth-context";
+import { attendanceRecords, classSessions, policies, subjects } from "../mock";
 
 export default function WhatIfPage() {
+  const { user: currentUser } = useAuth();
   const [selectedSubjectId, setSelectedSubjectId] = useState(subjects[0].id);
+
+  if (!currentUser) return null;
 
   const subjectSessions = classSessions.filter((s) => s.subjectId === selectedSubjectId);
   const pastRecords = attendanceRecords.filter(

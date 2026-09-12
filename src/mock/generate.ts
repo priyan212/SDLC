@@ -95,12 +95,22 @@ function dateForWeekDay(week: number, dayOfWeek: number): string {
 
 export interface GeneratedDataset {
   students: User[];
+  staff: User[];
   subjects: Subject[];
   classSessions: ClassSession[];
   attendanceRecords: AttendanceRecord[];
   policies: Policy[];
   currentUserId: string;
 }
+
+const FACULTY_NAMES: Record<string, string> = {
+  "faculty-1": "Devika Rao",
+  "faculty-2": "Anil Krishnan",
+  "faculty-3": "Meenakshi Pillai",
+  "faculty-4": "Ravi Shastri",
+  "faculty-5": "Lata Menon",
+  "faculty-6": "Sunil Bhatia",
+};
 
 export function generateDataset(): GeneratedDataset {
   // ---- Students (2 cohorts, 30 each) ----
@@ -118,6 +128,20 @@ export function generateDataset(): GeneratedDataset {
       email: `${name.toLowerCase().replace(/\s+/g, ".")}.${cohort.toLowerCase()}@campus.edu`,
     });
   }
+
+  // ---- Staff: one faculty account per subject, plus one admin ----
+  const staff: User[] = SUBJECTS.map((s) => ({
+    id: s.facultyId,
+    name: FACULTY_NAMES[s.facultyId] ?? s.facultyId,
+    role: "faculty",
+    email: `${FACULTY_NAMES[s.facultyId].toLowerCase().replace(/\s+/g, ".")}@campus.edu`,
+  }));
+  staff.push({
+    id: "admin-1",
+    name: "Kavita Subramaniam",
+    role: "admin",
+    email: "kavita.subramaniam@campus.edu",
+  });
 
   // ---- Subjects & policies ----
   const subjects: Subject[] = SUBJECTS.map((s) => ({
@@ -250,6 +274,7 @@ export function generateDataset(): GeneratedDataset {
 
   return {
     students,
+    staff,
     subjects,
     classSessions,
     attendanceRecords,

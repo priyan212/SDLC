@@ -1,7 +1,11 @@
 import AssistantChat from "../components/assistant/AssistantChat";
-import { attendanceRecords, classSessions, currentUser, policies, subjects } from "../mock";
+import { useAuth } from "../lib/auth-context";
+import { attendanceRecords, classSessions, policies, subjects } from "../mock";
 
 export default function AssistantPage() {
+  const { user: currentUser } = useAuth();
+  if (!currentUser) return null;
+
   return (
     <div className="flex flex-col gap-[var(--space-lg)]">
       <div>

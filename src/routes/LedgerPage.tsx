@@ -1,14 +1,16 @@
 import { useMemo, useState } from "react";
 import SubjectSummaryStrip from "../components/ledger/SubjectSummaryStrip";
 import LedgerTable, { buildLedgerRows } from "../components/ledger/LedgerTable";
-import { attendanceRecords, classSessions, currentUser, policies, subjects } from "../mock";
+import { useAuth } from "../lib/auth-context";
+import { attendanceRecords, classSessions, policies, subjects } from "../mock";
 
 export default function LedgerPage() {
+  const { user: currentUser } = useAuth();
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>("all");
 
   const myRecords = useMemo(
-    () => attendanceRecords.filter((r) => r.studentId === currentUser.id),
-    [],
+    () => attendanceRecords.filter((r) => r.studentId === currentUser?.id),
+    [currentUser],
   );
 
   const filteredRecords = useMemo(
@@ -23,6 +25,8 @@ export default function LedgerPage() {
     () => buildLedgerRows(filteredRecords, classSessions, subjects),
     [filteredRecords],
   );
+
+  if (!currentUser) return null;
 
   return (
     <div className="flex flex-col gap-[var(--space-lg)]">

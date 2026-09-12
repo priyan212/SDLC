@@ -1,9 +1,13 @@
 import { useState } from "react";
 import RecoveryPlanner from "../components/recovery/RecoveryPlanner";
-import { attendanceRecords, classSessions, currentUser, policies, subjects } from "../mock";
+import { useAuth } from "../lib/auth-context";
+import { attendanceRecords, classSessions, policies, subjects } from "../mock";
 
 export default function RecoveryPage() {
+  const { user: currentUser } = useAuth();
   const [selectedSubjectId, setSelectedSubjectId] = useState(subjects[0].id);
+
+  if (!currentUser) return null;
 
   const pastRecords = attendanceRecords.filter(
     (r) => r.studentId === currentUser.id && r.subjectId === selectedSubjectId,

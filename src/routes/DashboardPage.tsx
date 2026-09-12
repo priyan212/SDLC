@@ -1,10 +1,17 @@
 import { useMemo, useState } from "react";
 import RiskBandSummary from "../components/dashboard/RiskBandSummary";
 import StudentRiskTable, { type StudentRiskRow } from "../components/dashboard/StudentRiskTable";
+import { useAuth } from "../lib/auth-context";
 import { calculatePercentage, calculateRiskScore, calculateStreak } from "../lib/attendance-calculations";
-import { attendanceRecords, classSessions, policies, students, subjects } from "../mock";
+import { attendanceRecords, classSessions, policies, students, subjects as allSubjects } from "../mock";
 
 export default function DashboardPage() {
+  const { user } = useAuth();
+  // Faculty only see the subjects they teach; admins see the full catalog.
+  const subjects = useMemo(
+    () => (user?.role === "faculty" ? allSubjects.filter((s) => s.facultyId === user.id) : allSubjects),
+    [user],
+  );
   const [selectedSubjectId, setSelectedSubjectId] = useState(subjects[0].id);
 
   const rows = useMemo<StudentRiskRow[]>(() => {
