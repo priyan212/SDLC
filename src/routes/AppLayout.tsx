@@ -133,16 +133,17 @@ export default function AppLayout() {
         >
           <div className="flex items-center gap-[var(--space-xs)] px-[var(--space-sm)] py-[var(--space-2xs)]">
             <Logo size={22} className="ml-[var(--space-2xs)]" />
-            <span className="hidden whitespace-nowrap px-[var(--space-2xs)] font-[var(--font-outlier)] text-sm font-medium tracking-[-0.01em] text-[var(--color-ink)] sm:inline">
+            <span className="hidden whitespace-nowrap px-[var(--space-2xs)] font-[var(--font-outlier)] text-sm font-medium tracking-[-0.01em] text-[var(--color-ink)] lg:inline">
               Attendance Intelligence
             </span>
             <div
-              className="hidden h-4 w-px shrink-0 bg-[var(--color-rule)] sm:block"
+              className="hidden h-4 w-px shrink-0 bg-[var(--color-rule)] lg:block"
               aria-hidden="true"
             />
 
-            {/* >=sm: every route fits inline in the pill */}
-            <ul className="hidden items-center gap-[var(--space-3xs)] sm:flex">
+            {/* Nav links + user chip need real room (wordmark, up to 4 links, bell, name, logout) —
+                >=lg is where that all fits inline without spilling out of the pill. */}
+            <ul className="hidden items-center gap-[var(--space-3xs)] lg:flex">
               {navItems.map((item) => (
                 <li key={item.to}>
                   <NavLink to={item.to} className={NAV_LINK_CLASS}>
@@ -156,9 +157,9 @@ export default function AppLayout() {
               <NotificationBell notifications={notifications} />
 
               {user && (
-                <div className="hidden items-center gap-[var(--space-2xs)] sm:flex">
+                <div className="hidden items-center gap-[var(--space-2xs)] lg:flex">
                   <div className="h-4 w-px shrink-0 bg-[var(--color-rule)]" aria-hidden="true" />
-                  <span className="whitespace-nowrap text-[length:var(--text-xs)] text-[var(--color-ink-2)]">
+                  <span className="max-w-[9rem] truncate text-[length:var(--text-xs)] text-[var(--color-ink-2)]">
                     {user.name}
                     <span className="text-[var(--color-muted)]"> · {ROLE_LABEL[user.role]}</span>
                   </span>
@@ -172,7 +173,7 @@ export default function AppLayout() {
                 </div>
               )}
 
-              {/* <sm: the same link list would overflow the pill, so it collapses behind a disclosure */}
+              {/* <lg: the full link list + user chip would overflow the pill, so it collapses behind a disclosure */}
               <button
                 ref={toggleRef}
                 type="button"
@@ -180,7 +181,7 @@ export default function AppLayout() {
                 aria-controls="mobile-nav-menu"
                 aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
                 onClick={() => setMenuOpen((open) => !open)}
-                className="relative flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] ease-[var(--ease-out)] before:absolute before:-inset-2 before:content-[''] hover:bg-[var(--color-paper-2)] active:scale-95 sm:hidden"
+                className="relative flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-ink-2)] transition-colors duration-[var(--dur-short)] ease-[var(--ease-out)] before:absolute before:-inset-2 before:content-[''] hover:bg-[var(--color-paper-2)] active:scale-95 lg:hidden"
               >
                 <MenuIcon open={menuOpen} />
               </button>
@@ -190,7 +191,7 @@ export default function AppLayout() {
           <ul
             id="mobile-nav-menu"
             hidden={!menuOpen}
-            className="flex flex-col gap-[var(--space-3xs)] border-t border-[var(--color-rule)] px-[var(--space-2xs)] py-[var(--space-xs)] sm:hidden"
+            className="flex flex-col gap-[var(--space-3xs)] border-t border-[var(--color-rule)] px-[var(--space-2xs)] py-[var(--space-xs)] lg:hidden"
           >
             {navItems.map((item) => (
               <li key={item.to}>

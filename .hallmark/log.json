@@ -1,6 +1,13 @@
 [
   {
     "date": "2026-09-12",
+    "macrostructure": "split-panel auth (custom, app-scope)",
+    "theme": "Coral",
+    "enrichment": "Tier-A hand-built SVG (tiled orbit-dot motif, 8% opacity)",
+    "brief": "Attendance Intelligence System — LoginPage redesign: card-based split panel (brand panel + elevated form card), demo-account list restructured as role tabs"
+  },
+  {
+    "date": "2026-09-12",
     "macrostructure": "n/a (app-shell chrome seed pass)",
     "theme": "Coral",
     "enrichment": "none",
